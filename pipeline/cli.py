@@ -4,15 +4,18 @@ Command line for the pipeline.
     python -m pipeline init     # create the warehouse and its tables
     python -m pipeline runs     # show the most recent runs
     python -m pipeline robots URL   # may we fetch this URL? (asks the site's robots.txt)
+    python -m pipeline ingest rates [--from 2024-01-01] [--to 2024-12-31]
 """
 
 import argparse
 import logging
+from datetime import UTC, date
 
 from pipeline import runs, warehouse
 from pipeline.config import settings
 from pipeline.fetching import PoliteClient
 from pipeline.logs import setup_logging
+from pipeline.sources import exchange_rates
 
 log = logging.getLogger("pipeline.cli")
 
@@ -39,7 +42,8 @@ def cmd_runs(args: argparse.Namespace) -> int:
     print(f"{'started (UTC)':<20} {'source':<18} {'status':<10} {'ins':>6} {'upd':>6} {'same':>6}")
     for started, source, status, inserted, updated, unchanged, error in rows:
         print(
-            f"{started:%Y-%m-%d %H:%M:%S}  {source:<18} {status:<10} "
+            # DuckDB hands TIMESTAMPTZ back in this computer's time zone: show UTC, as labelled
+            f"{started.astimezone(UTC):%Y-%m-%d %H:%M:%S}  {source:<18} {status:<10} "
             f"{inserted:>6} {updated:>6} {unchanged:>6}"
         )
         if error:
@@ -53,6 +57,19 @@ def cmd_robots(args: argparse.Namespace) -> int:
         allowed = client.allowed(args.url)
     print(f"{'allowed' if allowed else 'DISALLOWED'}: {args.url}")
     return 0 if allowed else 1
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    """Loads one source into the raw schema."""
+    loaders = {"rates": exchange_rates.ingest}
+    with warehouse.connect() as con, PoliteClient() as client:
+        warehouse.init_warehouse(con)
+        counts = loaders[args.source](con, client, start=args.start, end=args.end)
+    print(
+        f"{args.source}: {counts['inserted']} new, {counts['updated']} updated, "
+        f"{counts['unchanged']} unchanged"
+    )
+    return 0
 
 
 # -------------------------------
@@ -71,6 +88,12 @@ def build_parser() -> argparse.ArgumentParser:
     robots_parser = commands.add_parser("robots", help="check a URL against robots.txt")
     robots_parser.add_argument("url")
     robots_parser.set_defaults(handler=cmd_robots)
+
+    ingest_parser = commands.add_parser("ingest", help="load a source into the warehouse")
+    ingest_parser.add_argument("source", choices=["rates"])
+    ingest_parser.add_argument("--from", dest="start", type=date.fromisoformat)
+    ingest_parser.add_argument("--to", dest="end", type=date.fromisoformat)
+    ingest_parser.set_defaults(handler=cmd_ingest)
 
     return parser
 

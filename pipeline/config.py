@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +27,14 @@ class Settings(BaseSettings):
     http_min_interval_seconds: float = 1.0  # At least this long between calls to one host
     http_max_attempts: int = 4  # 1 try + 3 retries
     http_backoff_seconds: float = 1.0  # First retry waits about this long, then doubles
+
+    # -------------------------------
+    # Sources
+    # -------------------------------
+    # Bank of Zambia exchange rates, served by Frankfurter (free, no key)
+    frankfurter_url: str = "https://api.frankfurter.dev/v2"
+    rates_start_date: date = date(2020, 1, 1)  # Where the very first run begins
+    rates_overlap_days: int = 7  # Re-read the last week each run (late or corrected rates)
 
     # -------------------------------
     # Logging

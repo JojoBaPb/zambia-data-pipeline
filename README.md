@@ -28,6 +28,23 @@ python -m pipeline init       # creates data/warehouse.duckdb
 python -m pipeline runs       # shows the run log
 ```
 
+## 📥 Sources
+
+| Source | What | How |
+|---|---|---|
+| Bank of Zambia, via [Frankfurter](https://frankfurter.dev) | Daily average kwacha rates for USD, EUR, GBP and ZAR | `python -m pipeline ingest rates` |
+
+Every load is an **upsert**: running it twice changes nothing, a corrected rate is updated (never
+duplicated), and the run log counts what was new, updated and unchanged. Incremental runs start a
+week before the newest rate, so late or corrected publications are picked up.
+
+```text
+$ python -m pipeline ingest rates
+rates: 6800 new, 0 updated, 24 unchanged      # first run, from 2020-01-01
+$ python -m pipeline ingest rates
+rates: 0 new, 0 updated, 24 unchanged         # second run: nothing to do
+```
+
 ## 🤝 A Polite Robot
 
 Every request goes through one client (`pipeline/fetching.py`) that:
