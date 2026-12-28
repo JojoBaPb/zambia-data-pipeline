@@ -7,6 +7,7 @@ Command line for the pipeline.
     python -m pipeline ingest rates [--from 2024-01-01] [--to 2024-12-31]
     python -m pipeline ingest worldbank
     python -m pipeline ingest zamstats [--max-new 12] [--recheck]
+    python -m pipeline parse    # read the inflation tables out of the downloaded bulletins
 """
 
 import argparse
@@ -17,7 +18,7 @@ from pipeline import runs, warehouse
 from pipeline.config import settings
 from pipeline.fetching import PoliteClient
 from pipeline.logs import setup_logging
-from pipeline.sources import exchange_rates, world_bank, zamstats
+from pipeline.sources import cpi_bulletins, exchange_rates, world_bank, zamstats
 
 log = logging.getLogger("pipeline.cli")
 
@@ -73,9 +74,22 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     with warehouse.connect() as con, PoliteClient(min_interval_seconds=interval) as client:
         warehouse.init_warehouse(con)
         counts = jobs[args.source](con, client)
+    failed = f", {counts['failed']} failed" if counts.get("failed") else ""
     print(
         f"{args.source}: {counts['inserted']} new, {counts['updated']} updated, "
-        f"{counts['unchanged']} unchanged"
+        f"{counts['unchanged']} unchanged{failed}"
+    )
+    return 0
+
+
+def cmd_parse(args: argparse.Namespace) -> int:
+    """Reads the inflation tables out of the downloaded bulletins (no internet needed)."""
+    with warehouse.connect() as con:
+        warehouse.init_warehouse(con)
+        counts = cpi_bulletins.ingest(con)
+    print(
+        f"bulletins: {counts['parsed']} parsed, {counts['failed']} failed; "
+        f"numbers: {counts['inserted']} new, {counts['updated']} updated"
     )
     return 0
 
@@ -104,6 +118,10 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_parser.add_argument("--max-new", type=int, help="zamstats: PDFs to download this run")
     ingest_parser.add_argument("--recheck", action="store_true", help="zamstats: re-check old PDFs")
     ingest_parser.set_defaults(handler=cmd_ingest)
+
+    commands.add_parser("parse", help="read inflation tables from bulletins").set_defaults(
+        handler=cmd_parse
+    )
 
     return parser
 

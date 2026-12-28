@@ -97,7 +97,7 @@ def test_volume_number():
 def test_first_crawl_downloads_new_bulletins_newest_first(con, client, site):
     counts = zamstats.ingest(con, client, max_new=2)
 
-    assert counts == {"inserted": 2, "updated": 0, "unchanged": 0}
+    assert counts == {"inserted": 2, "updated": 0, "unchanged": 0, "failed": 0}
     assert site.downloads() == [OCTOBER, SEPTEMBER]
     assert len(stored_files()) == 2
 
@@ -137,7 +137,7 @@ def test_recheck_asks_has_it_changed_and_gets_304(con, client, site):
 
     counts = zamstats.ingest(con, client, max_new=4, recheck=True)
 
-    assert counts == {"inserted": 0, "updated": 0, "unchanged": 4}
+    assert counts == {"inserted": 0, "updated": 0, "unchanged": 4, "failed": 0}
     october_request = next(r for r in site.requests if str(r.url) == OCTOBER)
     assert october_request.headers["If-None-Match"] == site.etag(OCTOBER)
 
@@ -148,16 +148,27 @@ def test_recheck_notices_a_replaced_file(con, client, site):
 
     counts = zamstats.ingest(con, client, recheck=True)
 
-    assert counts == {"inserted": 0, "updated": 1, "unchanged": 3}
+    assert counts == {"inserted": 0, "updated": 1, "unchanged": 3, "failed": 0}
     assert len(stored_files()) == 5  # The old version is kept too: raw data is never thrown away
 
 
 def test_an_html_page_saved_as_pdf_is_refused(con, client, site):
     site.files[OCTOBER] = b"<html>Sorry, the server is busy</html>"
 
-    with pytest.raises(FetchError, match="not a PDF"):
+    with pytest.raises(FetchError, match="all 1 downloads failed"):
         zamstats.ingest(con, client, max_new=1)
     assert stored_files() == []
+
+
+def test_one_dead_link_does_not_stop_the_others(con, client, site):
+    # Found on the real site: Vol-262 (January 2025) is listed but answers 404
+    del site.files[SEPTEMBER]
+
+    counts = zamstats.ingest(con, client, max_new=3)
+
+    assert counts == {"inserted": 2, "updated": 0, "unchanged": 0, "failed": 1}
+    assert con.execute("SELECT status FROM meta.ingest_runs").fetchone()[0] == "succeeded"
+    assert SEPTEMBER not in {r[0] for r in con.execute("SELECT url FROM raw.documents").fetchall()}
 
 
 def test_a_page_with_no_bulletin_links_fails_loudly(con, site):

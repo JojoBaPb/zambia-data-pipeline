@@ -12,5 +12,9 @@ target-version = "py312"
 # E/F = real errors, I = sorted imports, B = common bugs, UP = modern syntax
 select = ["E", "F", "I", "B", "UP"]
 
+[tool.ruff.lint.per-file-ignores]
+# Rows copied from a PDF table are easier to check against the PDF when each stays on one line
+"tests/bulletin_maker.py" = ["E501"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

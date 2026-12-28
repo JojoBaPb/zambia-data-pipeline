@@ -202,8 +202,16 @@ def ingest(
             len(to_fetch),
         )
 
+        failed = 0
         for url in to_fetch:
-            result = download(con, client, url, run.run_id)
+            try:
+                result = download(con, client, url, run.run_id)
+            except FetchError as error:
+                # One dead link (the real site has some) must not stop the other downloads.
+                # It's not forgotten either: it's logged, counted, and tried again next run.
+                failed += 1
+                log.warning("skipped %s: %s", url, error)
+                continue
             if result == "new":
                 run.inserted += 1
             elif result == "updated":
@@ -211,4 +219,12 @@ def ingest(
             else:
                 run.unchanged += 1
 
-    return {"inserted": run.inserted, "updated": run.updated, "unchanged": run.unchanged}
+        if to_fetch and failed == len(to_fetch):
+            raise FetchError(f"all {failed} downloads failed (is the site down?)")
+
+    return {
+        "inserted": run.inserted,
+        "updated": run.updated,
+        "unchanged": run.unchanged,
+        "failed": failed,
+    }
