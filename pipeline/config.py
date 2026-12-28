@@ -18,6 +18,16 @@ class Settings(BaseSettings):
     warehouse_path: Path = Path("data/warehouse.duckdb")  # One file, no server needed
 
     # -------------------------------
+    # Polite HTTP (every request to every source goes through pipeline.fetching)
+    # -------------------------------
+    # Say who we are, with a link, so a site owner can contact us instead of blocking us
+    user_agent: str = "zambia-data-pipeline/0.1 (+https://github.com/JojoBaPb/zambia-data-pipeline)"
+    http_timeout_seconds: float = 30.0
+    http_min_interval_seconds: float = 1.0  # At least this long between calls to one host
+    http_max_attempts: int = 4  # 1 try + 3 retries
+    http_backoff_seconds: float = 1.0  # First retry waits about this long, then doubles
+
+    # -------------------------------
     # Logging
     # -------------------------------
     log_level: str = "INFO"

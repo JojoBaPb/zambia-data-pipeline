@@ -3,6 +3,7 @@ Command line for the pipeline.
 
     python -m pipeline init     # create the warehouse and its tables
     python -m pipeline runs     # show the most recent runs
+    python -m pipeline robots URL   # may we fetch this URL? (asks the site's robots.txt)
 """
 
 import argparse
@@ -10,6 +11,7 @@ import logging
 
 from pipeline import runs, warehouse
 from pipeline.config import settings
+from pipeline.fetching import PoliteClient
 from pipeline.logs import setup_logging
 
 log = logging.getLogger("pipeline.cli")
@@ -45,6 +47,14 @@ def cmd_runs(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_robots(args: argparse.Namespace) -> int:
+    """Says whether robots.txt lets us fetch a URL (exit code 1 if not)."""
+    with PoliteClient() as client:
+        allowed = client.allowed(args.url)
+    print(f"{'allowed' if allowed else 'DISALLOWED'}: {args.url}")
+    return 0 if allowed else 1
+
+
 # -------------------------------
 # Wiring
 # -------------------------------
@@ -57,6 +67,10 @@ def build_parser() -> argparse.ArgumentParser:
     runs_parser = commands.add_parser("runs", help="show recent runs")
     runs_parser.add_argument("--limit", type=int, default=10)
     runs_parser.set_defaults(handler=cmd_runs)
+
+    robots_parser = commands.add_parser("robots", help="check a URL against robots.txt")
+    robots_parser.add_argument("url")
+    robots_parser.set_defaults(handler=cmd_robots)
 
     return parser
 
