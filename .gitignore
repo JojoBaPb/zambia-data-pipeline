@@ -15,6 +15,9 @@ transform/logs/
 transform/dbt_packages/
 transform/.user.yml
 
+# Dagster's run history when DAGSTER_HOME points here
+dagster_home/
+
 # Downloaded files and the warehouse (rebuilt by running the pipeline)
 data/
 *.duckdb

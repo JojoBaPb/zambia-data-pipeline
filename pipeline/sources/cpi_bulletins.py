@@ -207,27 +207,33 @@ def check_table(rows: dict[str, dict]) -> None:
 # -------------------------------
 # Parsing everything that's waiting
 # -------------------------------
-def ingest(con: duckdb.DuckDBPyConnection) -> dict:
-    """Parses every downloaded bulletin this parser version hasn't seen yet."""
+def ingest(con: duckdb.DuckDBPyConnection, retry_failed: bool = False) -> dict:
+    """
+    Parses every downloaded bulletin this parser version hasn't read yet.
+    Bulletins that failed with this version are skipped (each one costs seconds, every day)
+    unless retry_failed=True. Fixing the parser means changing PARSER_VERSION, which makes
+    every bulletin, failed or not, wait to be read again.
+    """
     for statement in TABLE_SQL:
         con.execute(statement)
     con.execute(zamstats.TABLE_SQL)  # The crawler's table, in case nothing was crawled yet
-    # Waiting = never parsed by this parser version, or failed last time (failures are
-    # tried again every run, so fixing the parser is enough to bring them in)
+    skip_statuses = ["parsed"] if retry_failed else ["parsed", "failed"]
     waiting = con.execute(
         """
         SELECT DISTINCT d.sha256 FROM raw.documents d
         WHERE NOT EXISTS (
             SELECT 1 FROM raw.document_parses p
-            WHERE p.sha256 = d.sha256 AND p.parser_version = ? AND p.status = 'parsed'
+            WHERE p.sha256 = d.sha256 AND p.parser_version = ? AND list_contains(?, p.status)
         )
         ORDER BY d.sha256
         """,
-        [PARSER_VERSION],
+        [PARSER_VERSION, skip_statuses],
     ).fetchall()
 
     failed = 0
-    with track_run(con, SOURCE, {"parser_version": PARSER_VERSION}) as run:
+    with track_run(
+        con, SOURCE, {"parser_version": PARSER_VERSION, "retry_failed": retry_failed}
+    ) as run:
         for (sha256,) in waiting:
             path = settings.data_dir / "zamstats" / f"{sha256}.pdf"
             try:

@@ -53,8 +53,8 @@ costs a `304` with no body instead of a 2 MB download.
 
 `python -m pipeline parse` then reads the **Annual Inflation by CPI Main Groups** table out of
 each bulletin (13 groups x 13 months). A bulletin that doesn't add up (weights not totalling
-1000, a missing group, an unbelievable rate) is quarantined with the reason and tried again next
-run; nothing is guessed. On the 65 most recent real bulletins: 58 parsed (October 2021 to
+1000, a missing group, an unbelievable rate) is quarantined with the reason and waits for a new parser
+version (or `parse --retry-failed`); nothing is guessed. On the 65 most recent real bulletins: 58 parsed (October 2021 to
 October 2026), 7 quarantined (5 use the older 2021 layout; in 2 the table continues on the
 next page).
 
@@ -74,6 +74,22 @@ flowchart LR
 **before** anything downstream is built. If a test fails (a rate outside 0.1 to 100 kwacha, a
 daily move over 15%, a duplicate row, an unknown CPI group, weights not adding up to 1000), the
 models after it are skipped and the command exits with code 1. Bad data never reaches a mart.
+
+## ⏰ Scheduling (Dagster)
+
+```bash
+dagster dev        # then open http://localhost:3000
+```
+
+| Job | When (Lusaka time) | What |
+|---|---|---|
+| `daily_refresh` | Weekdays 18:30 | BoZ rates, new bulletins, parse, dbt build |
+| `weekly_world_bank` | Mondays 06:00 | World Bank indicators, dbt build |
+
+Each raw table is a Dagster asset, so the UI shows what depends on what, what each run changed
+(new / updated / unchanged), and a freshness check (the newest BoZ rate is at most 5 days old).
+Internet steps retry twice with growing waits. Steps run **one at a time in one process**:
+DuckDB allows a single writing process, and Dagster's default runs steps in parallel processes.
 
 ## 🤝 A Polite Robot
 
@@ -105,6 +121,7 @@ CI runs the linter and the tests on every push.
 | Language | Python 3.14 |
 | Warehouse | DuckDB (one file, no server) |
 | Models and data tests | dbt-core + dbt-duckdb |
+| Scheduling | Dagster |
 | HTTP | httpx |
 | PDF tables | pdfplumber |
 | Settings | pydantic-settings |

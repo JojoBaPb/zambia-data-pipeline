@@ -177,7 +177,7 @@ def test_a_bad_bulletin_is_quarantined_and_the_rest_still_load(con, tmp_path):
     assert "no 'Annual Inflation" in parses(con)[0][2]
 
 
-def test_failures_are_tried_again_on_the_next_run(con, tmp_path, monkeypatch):
+def test_failures_wait_for_a_new_parser_version(con, tmp_path, monkeypatch):
     add_document(con, "https://x/october.pdf", make_bulletin(tmp_path / "o.pdf").read_bytes())
     real_parse = cpi_bulletins.parse_bulletin
 
@@ -188,9 +188,25 @@ def test_failures_are_tried_again_on_the_next_run(con, tmp_path, monkeypatch):
     assert cpi_bulletins.ingest(con)["failed"] == 1
 
     monkeypatch.setattr(cpi_bulletins, "parse_bulletin", real_parse)  # "We fixed the parser"
-    counts = cpi_bulletins.ingest(con)
+    assert cpi_bulletins.ingest(con)["parsed"] == 0  # Same version: the failure isn't retried
 
+    monkeypatch.setattr(cpi_bulletins, "PARSER_VERSION", "cpi-main-groups-test")  # New version
+    counts = cpi_bulletins.ingest(con)
     assert (counts["parsed"], counts["inserted"]) == (1, 169)
+
+
+def test_retry_failed_tries_them_again_without_a_new_version(con, tmp_path, monkeypatch):
+    add_document(con, "https://x/october.pdf", make_bulletin(tmp_path / "o.pdf").read_bytes())
+    real_parse = cpi_bulletins.parse_bulletin
+
+    def disk_error(path):
+        raise OSError("the disk was busy")
+
+    monkeypatch.setattr(cpi_bulletins, "parse_bulletin", disk_error)
+    cpi_bulletins.ingest(con)
+
+    monkeypatch.setattr(cpi_bulletins, "parse_bulletin", real_parse)  # The disk is back
+    assert cpi_bulletins.ingest(con, retry_failed=True)["parsed"] == 1
 
 
 def test_a_missing_file_is_a_failure_not_a_crash(con):

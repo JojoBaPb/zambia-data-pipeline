@@ -5,3 +5,7 @@ httpx==0.28.1
 pdfplumber==0.11.10
 dbt-core==1.12.7
 dbt-duckdb==1.11.1
+dagster==1.13.30
+dagster-webserver==1.13.30
+# dbt needs protobuf 6; without this pin pip tries protobuf 7 for dagster and goes round in circles
+protobuf>=6,<7

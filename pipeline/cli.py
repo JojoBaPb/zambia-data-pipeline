@@ -7,7 +7,7 @@ Command line for the pipeline.
     python -m pipeline ingest rates [--from 2024-01-01] [--to 2024-12-31]
     python -m pipeline ingest worldbank
     python -m pipeline ingest zamstats [--max-new 12] [--recheck]
-    python -m pipeline parse    # read the inflation tables out of the downloaded bulletins
+    python -m pipeline parse [--retry-failed]   # read the inflation tables out of the bulletins
     python -m pipeline transform    # build and test the dbt models
 """
 
@@ -87,7 +87,7 @@ def cmd_parse(args: argparse.Namespace) -> int:
     """Reads the inflation tables out of the downloaded bulletins (no internet needed)."""
     with warehouse.connect() as con:
         warehouse.init_warehouse(con)
-        counts = cpi_bulletins.ingest(con)
+        counts = cpi_bulletins.ingest(con, retry_failed=args.retry_failed)
     print(
         f"bulletins: {counts['parsed']} parsed, {counts['failed']} failed; "
         f"numbers: {counts['inserted']} new, {counts['updated']} updated"
@@ -130,9 +130,9 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_parser.add_argument("--recheck", action="store_true", help="zamstats: re-check old PDFs")
     ingest_parser.set_defaults(handler=cmd_ingest)
 
-    commands.add_parser("parse", help="read inflation tables from bulletins").set_defaults(
-        handler=cmd_parse
-    )
+    parse_parser = commands.add_parser("parse", help="read inflation tables from bulletins")
+    parse_parser.add_argument("--retry-failed", action="store_true", help="try failed ones again")
+    parse_parser.set_defaults(handler=cmd_parse)
 
     commands.add_parser("transform", help="build and test the dbt models").set_defaults(
         handler=cmd_transform

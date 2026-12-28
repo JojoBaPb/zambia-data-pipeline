@@ -4,6 +4,9 @@ version = "0.1.0"
 description = "Collects, checks and models public Zambian economic data."
 requires-python = ">=3.12"
 
+[tool.dagster]
+module_name = "pipeline.orchestration"  # So plain `dagster dev` finds the pipeline
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
