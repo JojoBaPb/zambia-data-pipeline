@@ -93,6 +93,22 @@ command exits with code 1. Bad data never reaches a mart. Among the 38 checks:
   the largest gap from 2006 to 2025 is 0.81%),
 - duplicates, unknown CPI groups, and CPI weights that don't add up to 1000.
 
+## 📊 Dashboard
+
+```bash
+streamlit run dashboard/app.py      # then open http://localhost:8501
+```
+
+Headline numbers (kwacha per dollar, inflation, food inflation), the kwacha since 2006 in new
+kwacha (no cliff at the 2013 rebasing), inflation by CPI group, inflation next to the kwacha's
+yearly change against the dollar, and Zambia beside its eight neighbours. It reads only the
+dbt marts, so everything on the page has passed the data tests.
+
+DuckDB lets one process write at a time, and while it writes, no other process can open the
+file. The dashboard opens the warehouse read-only for each query and closes it at once,
+caches answers for 10 minutes, and says "the pipeline is updating the data" instead of
+crashing if a run is in progress.
+
 ## ⏰ Scheduling (Dagster)
 
 ```bash
@@ -140,6 +156,7 @@ CI runs the linter and the tests on every push.
 | Warehouse | DuckDB (one file, no server) |
 | Models and data tests | dbt-core + dbt-duckdb |
 | Scheduling | Dagster |
+| Dashboard | Streamlit |
 | HTTP | httpx |
 | PDF tables | pdfplumber |
 | Settings | pydantic-settings |
