@@ -1,0 +1,67 @@
+"""
+Command line for the pipeline.
+
+    python -m pipeline init     # create the warehouse and its tables
+    python -m pipeline runs     # show the most recent runs
+"""
+
+import argparse
+import logging
+
+from pipeline import runs, warehouse
+from pipeline.config import settings
+from pipeline.logs import setup_logging
+
+log = logging.getLogger("pipeline.cli")
+
+
+# -------------------------------
+# Commands
+# -------------------------------
+def cmd_init(args: argparse.Namespace) -> int:
+    """Creates the warehouse file and every missing table."""
+    with warehouse.connect() as con:
+        warehouse.init_warehouse(con)
+    log.info("Warehouse ready at %s", settings.warehouse_path)
+    return 0
+
+
+def cmd_runs(args: argparse.Namespace) -> int:
+    """Prints the most recent runs, newest first."""
+    with warehouse.connect() as con:
+        warehouse.init_warehouse(con)
+        rows = runs.recent_runs(con, args.limit)
+    if not rows:
+        print("No runs yet. Try: python -m pipeline init")
+        return 0
+    print(f"{'started (UTC)':<20} {'source':<18} {'status':<10} {'ins':>6} {'upd':>6} {'same':>6}")
+    for started, source, status, inserted, updated, unchanged, error in rows:
+        print(
+            f"{started:%Y-%m-%d %H:%M:%S}  {source:<18} {status:<10} "
+            f"{inserted:>6} {updated:>6} {unchanged:>6}"
+        )
+        if error:
+            print(f"    error: {error}")
+    return 0
+
+
+# -------------------------------
+# Wiring
+# -------------------------------
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="pipeline", description="Zambia data pipeline")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    commands.add_parser("init", help="create the warehouse").set_defaults(handler=cmd_init)
+
+    runs_parser = commands.add_parser("runs", help="show recent runs")
+    runs_parser.add_argument("--limit", type=int, default=10)
+    runs_parser.set_defaults(handler=cmd_runs)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    setup_logging()
+    args = build_parser().parse_args(argv)
+    return args.handler(args)

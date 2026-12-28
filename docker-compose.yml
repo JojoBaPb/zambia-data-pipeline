@@ -1,0 +1,10 @@
+# docker compose run --rm pipeline init
+# docker compose run --rm pipeline runs
+services:
+  pipeline:
+    build: .
+    volumes:
+      - warehouse:/app/data
+
+volumes:
+  warehouse:

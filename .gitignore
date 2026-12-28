@@ -1,0 +1,18 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+.vscode/
+.idea/
+.env
+
+# Downloaded files and the warehouse (rebuilt by running the pipeline)
+data/
+*.duckdb
+*.duckdb.wal
+
+# Learning notes and tutorials (kept out of the repository)
+Tutorial*.md

@@ -1,0 +1,16 @@
+[project]
+name = "zambia-data-pipeline"
+version = "0.1.0"
+description = "Collects, checks and models public Zambian economic data."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F = real errors, I = sorted imports, B = common bugs, UP = modern syntax
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
