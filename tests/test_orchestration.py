@@ -56,10 +56,20 @@ def test_jobs_run_one_step_at_a_time():
         assert defs.resolve_job_def(name).executor_def is dg.in_process_executor
 
 
+def test_runs_started_from_the_ui_are_one_step_at_a_time_too():
+    # "Materialize all" in the Dagster UI uses the default executor, not the jobs' own
+    assert defs.resolve_implicit_global_asset_job_def().executor_def is dg.in_process_executor
+
+
 def test_schedules_use_lusaka_time():
     schedules = {s.job_name: s for s in defs.schedules}
     assert schedules["daily_refresh"].cron_schedule == "30 18 * * 1-5"
     assert all(s.execution_timezone == "Africa/Lusaka" for s in schedules.values())
+
+
+def test_schedules_start_switched_on():
+    # In Docker the daemon runs them with nobody there to flip a switch in the UI
+    assert all(s.default_status == dg.DefaultScheduleStatus.RUNNING for s in defs.schedules)
 
 
 def test_internet_steps_are_retried():

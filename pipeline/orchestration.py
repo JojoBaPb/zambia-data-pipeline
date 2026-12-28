@@ -118,15 +118,24 @@ weekly_world_bank = dg.define_asset_job(
 )
 
 LUSAKA = "Africa/Lusaka"  # The Bank of Zambia's day, not the server's
+# Dagster starts schedules switched OFF unless told otherwise. In Docker nobody is there to
+# switch them on, so they start RUNNING (you can still pause them in the UI).
+ON = dg.DefaultScheduleStatus.RUNNING
 
 schedules = [
     # Weekdays at 18:30 in Lusaka, after BoZ has published the day's average rate
     dg.ScheduleDefinition(
-        job=daily_refresh, cron_schedule="30 18 * * 1-5", execution_timezone=LUSAKA
+        job=daily_refresh,
+        cron_schedule="30 18 * * 1-5",
+        execution_timezone=LUSAKA,
+        default_status=ON,
     ),
     # Mondays at 06:00: the World Bank changes slowly
     dg.ScheduleDefinition(
-        job=weekly_world_bank, cron_schedule="0 6 * * 1", execution_timezone=LUSAKA
+        job=weekly_world_bank,
+        cron_schedule="0 6 * * 1",
+        execution_timezone=LUSAKA,
+        default_status=ON,
     ),
 ]
 
@@ -141,4 +150,6 @@ defs = dg.Definitions(
     asset_checks=[rates_are_fresh],
     jobs=[daily_refresh, weekly_world_bank],
     schedules=schedules,
+    # Also for runs started from the UI ("Materialize all"), not just the two jobs above
+    executor=dg.in_process_executor,
 )

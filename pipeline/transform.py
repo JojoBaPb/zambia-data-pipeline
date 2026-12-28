@@ -55,6 +55,17 @@ def run_dbt(*args: str) -> None:
     log.info("dbt %s succeeded", " ".join(args))
 
 
+def generate_docs() -> Path:
+    """Writes dbt's data dictionary (every model, column, test and the lineage graph)."""
+    run_dbt(
+        "docs",
+        "generate",
+        "--vars",
+        json.dumps({"rates_expected_from": str(settings.rates_start_date)}),
+    )
+    return settings.data_dir.resolve() / "dbt_target" / "index.html"
+
+
 def build() -> None:
     """Builds the seeds, models and tests, in dependency order."""
     # The completeness test checks every month from the date the pipeline promises

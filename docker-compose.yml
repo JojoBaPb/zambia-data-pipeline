@@ -1,10 +1,48 @@
-# docker compose run --rm pipeline init
-# docker compose run --rm pipeline runs
+# docker compose up --build
+#   Dagster (schedules, runs, history): http://localhost:3000
+#   Dashboard:                          http://localhost:8501
+#
+# The warehouse starts empty. Fill it once (the full BoZ history takes about 7 minutes):
+#   docker compose run --rm pipeline ingest rates
+#   docker compose run --rm pipeline ingest worldbank
+#   docker compose run --rm pipeline ingest zamstats
+#   docker compose run --rm pipeline parse
+#   docker compose run --rm pipeline transform
+# or press "Materialize all" in Dagster.
+
+x-app: &app
+  build: .
+  volumes:
+    - warehouse:/app/data
+    - dagster_home:/app/dagster_home
+
 services:
-  pipeline:
-    build: .
-    volumes:
-      - warehouse:/app/data
+  dagster-webserver:
+    <<: *app
+    entrypoint: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-m", "pipeline.orchestration"]
+    ports:
+      - "3000:3000"
+
+  dagster-daemon:   # Runs the schedules (switched on by default), one run at a time
+    <<: *app
+    entrypoint: ["dagster-daemon", "run", "-m", "pipeline.orchestration"]
+
+  dashboard:
+    <<: *app
+    entrypoint:
+      - streamlit
+      - run
+      - dashboard/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --browser.gatherUsageStats=false
+    ports:
+      - "8501:8501"
+
+  pipeline:         # The command line, for one-off jobs: docker compose run --rm pipeline ...
+    <<: *app
+    profiles: ["tools"]
 
 volumes:
   warehouse:
+  dagster_home:

@@ -1,0 +1,13 @@
+# Dagster instance settings (copied into DAGSTER_HOME by the Dockerfile).
+#
+# DuckDB allows ONE writing process. The web server (runs you start by hand) and the daemon
+# (scheduled runs) could each start a run at the same moment, so every run goes through a
+# queue that lets one run at a time.
+run_coordinator:
+  module: dagster._core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    max_concurrent_runs: 1
+
+telemetry:
+  enabled: false

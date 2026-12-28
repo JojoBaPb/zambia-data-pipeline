@@ -10,6 +10,7 @@ Command line for the pipeline.
     python -m pipeline parse [--retry-failed]   # read the inflation tables out of the bulletins
     python -m pipeline transform    # build and test the dbt models
     python -m pipeline fingerprint raw.exchange_rates   # row count + hash, to compare re-runs
+    python -m pipeline docs     # dbt's data dictionary (models, columns, tests, lineage)
 """
 
 import argparse
@@ -99,6 +100,17 @@ def cmd_parse(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_docs(args: argparse.Namespace) -> int:
+    """Builds dbt's data dictionary and says how to open it."""
+    page = transform.generate_docs()
+    print(f"Data dictionary written to {page.parent}")
+    print(
+        "Open it with: dbt docs serve --project-dir transform --profiles-dir transform "
+        f"--target-path {page.parent}"
+    )
+    return 0
+
+
 def cmd_fingerprint(args: argparse.Namespace) -> int:
     """Prints a table's row count and fingerprint (run it before and after a re-run)."""
     with warehouse.connect() as con:
@@ -145,6 +157,8 @@ def build_parser() -> argparse.ArgumentParser:
     parse_parser = commands.add_parser("parse", help="read inflation tables from bulletins")
     parse_parser.add_argument("--retry-failed", action="store_true", help="try failed ones again")
     parse_parser.set_defaults(handler=cmd_parse)
+
+    commands.add_parser("docs", help="build dbt's data dictionary").set_defaults(handler=cmd_docs)
 
     fingerprint_parser = commands.add_parser("fingerprint", help="row count + hash of a table")
     fingerprint_parser.add_argument("table", help="e.g. raw.exchange_rates")
