@@ -5,8 +5,13 @@ Frankfurter collects the daily average rates the Bank of Zambia publishes on
 boz.zm/average-exchange-rates and serves them as JSON (provider "BOZ"). We ask for
 "how many kwacha for one USD / EUR / GBP / ZAR", because that's how BoZ publishes them.
 
-    GET https://api.frankfurter.dev/v2/rates?base=USD&quotes=ZMW&providers=BOZ&from=...&to=...
+    GET https://api.frankfurter.dev/v2/rates?base=USD&quotes=ZMW,ZMK&providers=BOZ&from=...
     -> [{"date": "2026-11-12", "base": "USD", "quote": "ZMW", "rate": 20.424802381}, ...]
+
+Two kwachas: on 1 January 2013 Zambia rebased its currency (1,000 old kwacha, ZMK,
+became 1 new kwacha, ZMW). BoZ's rates before 2013 are in ZMK, so we ask for both and store
+each rate exactly as published. The dbt staging model converts ZMK to ZMW.
+(docs/incidents/0001-kwacha-rebasing.md tells how we found out.)
 """
 
 import logging
@@ -31,7 +36,7 @@ TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS raw.exchange_rates (
     rate_date   DATE NOT NULL,
     currency    VARCHAR NOT NULL,         -- the foreign currency (USD, EUR, GBP, ZAR)
-    quote       VARCHAR NOT NULL,         -- what it's priced in (ZMW)
+    quote       VARCHAR NOT NULL,         -- what it's priced in: ZMW, or ZMK before 2013
     rate        DECIMAL(20, 10) NOT NULL, -- kwacha per 1 unit of `currency`, as published
     provider    VARCHAR NOT NULL,
     loaded_at   TIMESTAMPTZ NOT NULL,
@@ -50,7 +55,7 @@ def fetch_rates(client: PoliteClient, currency: str, start: date, end: date) -> 
         f"{settings.frankfurter_url}/rates",
         params={
             "base": currency,
-            "quotes": "ZMW",
+            "quotes": "ZMW,ZMK",
             "providers": PROVIDER,
             "from": start.isoformat(),
             "to": end.isoformat(),

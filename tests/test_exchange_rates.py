@@ -80,7 +80,7 @@ def test_the_request_asks_bank_of_zambia_for_kwacha(client, frankfurter):
     exchange_rates.fetch_rates(client, "GBP", date(2026, 11, 2), date(2026, 11, 6))
 
     params = frankfurter.requests[0].url.params
-    assert (params["base"], params["quotes"], params["providers"]) == ("GBP", "ZMW", "BOZ")
+    assert (params["base"], params["quotes"], params["providers"]) == ("GBP", "ZMW,ZMK", "BOZ")
     assert (params["from"], params["to"]) == ("2026-11-02", "2026-11-06")
 
 
@@ -192,3 +192,34 @@ def test_a_failure_halfway_keeps_what_was_loaded_and_logs_the_failure(con):
     # USD was loaded before EUR failed; re-running later fills in the rest safely
     assert con.execute("SELECT DISTINCT currency FROM raw.exchange_rates").fetchall() == [("USD",)]
     assert con.execute("SELECT status FROM meta.ingest_runs").fetchone()[0] == "failed"
+
+
+# -------------------------------
+# The 2013 rebasing (docs/incidents/0001-kwacha-rebasing.md)
+# -------------------------------
+def test_old_kwacha_rates_are_stored_exactly_as_published(con):
+    # Real BoZ data around 1 January 2013: ZMK until 28 Dec 2012, ZMW from 2 Jan 2013
+    fake = FakeFrankfurter({"USD": load_fixture("frankfurter_usd_rebasing.json")})
+    with PoliteClient(transport=httpx.MockTransport(fake), sleep=lambda s: None) as client:
+        exchange_rates.ingest(con, client, start=date(2012, 12, 24), end=date(2013, 1, 8))
+
+    rows = con.execute(
+        "SELECT rate_date, quote, rate FROM raw.exchange_rates "
+        "WHERE rate_date IN ('2012-12-28', '2013-01-02') ORDER BY rate_date"
+    ).fetchall()
+    assert rows == [
+        (date(2012, 12, 28), "ZMK", Decimal("5146.6111111100")),
+        (date(2013, 1, 2), "ZMW", Decimal("5.2162962963")),
+    ]
+
+
+def test_a_backfill_run_twice_leaves_an_identical_table(con, client):
+    from pipeline.warehouse import fingerprint
+
+    exchange_rates.ingest(con, client, start=date(2026, 11, 2))
+    first = fingerprint(con, "raw.exchange_rates")
+
+    exchange_rates.ingest(con, client, start=date(2026, 11, 2))
+
+    assert fingerprint(con, "raw.exchange_rates") == first
+    assert first[0] == 18

@@ -9,6 +9,7 @@ Command line for the pipeline.
     python -m pipeline ingest zamstats [--max-new 12] [--recheck]
     python -m pipeline parse [--retry-failed]   # read the inflation tables out of the bulletins
     python -m pipeline transform    # build and test the dbt models
+    python -m pipeline fingerprint raw.exchange_rates   # row count + hash, to compare re-runs
 """
 
 import argparse
@@ -70,8 +71,11 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         "worldbank": lambda con, client: world_bank.ingest(con, client, args.start, args.end),
         "zamstats": lambda con, client: zamstats.ingest(con, client, args.max_new, args.recheck),
     }
-    # A website gets more time between requests than an API built for machines
-    interval = settings.zamstats_min_interval_seconds if args.source == "zamstats" else None
+    # Each source gets the pace it can take (a small website needs more room than an API)
+    interval = {
+        "zamstats": settings.zamstats_min_interval_seconds,
+        "rates": settings.frankfurter_min_interval_seconds,
+    }.get(args.source)
     with warehouse.connect() as con, PoliteClient(min_interval_seconds=interval) as client:
         warehouse.init_warehouse(con)
         counts = jobs[args.source](con, client)
@@ -92,6 +96,14 @@ def cmd_parse(args: argparse.Namespace) -> int:
         f"bulletins: {counts['parsed']} parsed, {counts['failed']} failed; "
         f"numbers: {counts['inserted']} new, {counts['updated']} updated"
     )
+    return 0
+
+
+def cmd_fingerprint(args: argparse.Namespace) -> int:
+    """Prints a table's row count and fingerprint (run it before and after a re-run)."""
+    with warehouse.connect() as con:
+        count, digest = warehouse.fingerprint(con, args.table)
+    print(f"{args.table}: {count} rows, fingerprint {digest}")
     return 0
 
 
@@ -133,6 +145,10 @@ def build_parser() -> argparse.ArgumentParser:
     parse_parser = commands.add_parser("parse", help="read inflation tables from bulletins")
     parse_parser.add_argument("--retry-failed", action="store_true", help="try failed ones again")
     parse_parser.set_defaults(handler=cmd_parse)
+
+    fingerprint_parser = commands.add_parser("fingerprint", help="row count + hash of a table")
+    fingerprint_parser.add_argument("table", help="e.g. raw.exchange_rates")
+    fingerprint_parser.set_defaults(handler=cmd_fingerprint)
 
     commands.add_parser("transform", help="build and test the dbt models").set_defaults(
         handler=cmd_transform

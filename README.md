@@ -40,12 +40,25 @@ Every load is an **upsert**: running it twice changes nothing, a corrected rate 
 duplicated), and the run log counts what was new, updated and unchanged. Incremental runs start a
 week before the newest rate, so late or corrected publications are picked up.
 
+## 🔁 Backfills and Re-runs
+
+The full history (2006 to today, about 20,700 rates) loads with the same command as a daily
+run, one yearly request per currency, five seconds apart. Every load is idempotent, so a
+backfill can be stopped and started again, or repeated, safely. The proof, on the real data:
+
 ```text
-$ python -m pipeline ingest rates
-rates: 6800 new, 0 updated, 24 unchanged      # first run, from 2020-01-01
-$ python -m pipeline ingest rates
-rates: 0 new, 0 updated, 24 unchanged         # second run: nothing to do
+$ python -m pipeline fingerprint raw.exchange_rates
+raw.exchange_rates: 20684 rows, fingerprint df544b4aedec5f0b7567f1b2d2b7ffbc
+$ python -m pipeline ingest rates --from 2006-01-01 --to 2012-12-31
+rates: 0 new, 0 updated, 6976 unchanged
+$ python -m pipeline fingerprint raw.exchange_rates
+raw.exchange_rates: 20684 rows, fingerprint df544b4aedec5f0b7567f1b2d2b7ffbc
 ```
+
+The first backfill found a real problem: **seven years of rates were missing and every run
+said "succeeded"** (the kwacha was rebased in 2013 and older rates are in ZMK). The write-up,
+the two fixes that didn't work and the tests that now guard it:
+[docs/incidents/0001-kwacha-rebasing.md](docs/incidents/0001-kwacha-rebasing.md).
 
 The ZamStats crawler downloads a few bulletins per run (newest first), stores each file once under
 its SHA-256 fingerprint, and on `--recheck` asks "has it changed?" (`If-Modified-Since`), which
@@ -71,9 +84,14 @@ flowchart LR
 ```
 
 `python -m pipeline transform` runs `dbt build`: seeds, then each model, then that model's tests
-**before** anything downstream is built. If a test fails (a rate outside 0.1 to 100 kwacha, a
-daily move over 15%, a duplicate row, an unknown CPI group, weights not adding up to 1000), the
-models after it are skipped and the command exits with code 1. Bad data never reaches a mart.
+**before** anything downstream is built. If a test fails, the models after it are skipped and the
+command exits with code 1. Bad data never reaches a mart. Among the 38 checks:
+
+- a rate outside 0.1 to 100 kwacha, or a daily move over 25% (over 15% is a warning),
+- **a full month with no rates** since `RATES_START_DATE` (completeness),
+- **our yearly dollar rate more than 2% away from the World Bank's** (an independent source;
+  the largest gap from 2006 to 2025 is 0.81%),
+- duplicates, unknown CPI groups, and CPI weights that don't add up to 1000.
 
 ## ⏰ Scheduling (Dagster)
 

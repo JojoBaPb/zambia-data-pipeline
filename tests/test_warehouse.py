@@ -53,3 +53,23 @@ def test_cli_runs_shows_the_newest_first(con, capsys):
     output = capsys.readouterr().out
 
     assert output.index("second_source") < output.index("first_source")
+
+
+def test_fingerprint_changes_only_when_the_data_changes(con):
+    con.execute("CREATE TABLE raw.t (id INTEGER, v VARCHAR, loaded_at TIMESTAMP)")
+    con.execute("INSERT INTO raw.t VALUES (1, 'a', now()), (2, NULL, now())")
+    before = warehouse.fingerprint(con, "raw.t")
+
+    con.execute("UPDATE raw.t SET loaded_at = now() + INTERVAL 1 DAY")  # Bookkeeping only
+    assert warehouse.fingerprint(con, "raw.t") == before
+
+    con.execute("UPDATE raw.t SET v = 'b' WHERE id = 2")  # Real data
+    assert warehouse.fingerprint(con, "raw.t") != before
+    assert before[0] == 2
+
+
+def test_fingerprint_of_a_missing_table_is_an_error(con):
+    import pytest
+
+    with pytest.raises(ValueError, match="no table"):
+        warehouse.fingerprint(con, "raw.nothing_here")

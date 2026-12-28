@@ -10,6 +10,11 @@ models:
     columns:
       - name: rate_date
         tests: [not_null]
+      - name: published_in
+        tests:
+          - accepted_values:
+              arguments:
+                values: [ZMW, ZMK]
       - name: currency
         tests:
           - not_null
@@ -17,7 +22,9 @@ models:
               arguments:
                 values: [USD, EUR, GBP, ZAR]
       - name: kwacha_per_unit
-        description: Kwacha for one unit of the currency. 1 ZAR is about K1.2; 1 GBP about K27.
+        description: >
+          New kwacha (ZMW) for one unit of the currency; before 2013 the published ZMK rate
+          divided by 1,000. 1 ZAR is about K1.2; 1 GBP about K27.
         tests:
           - not_null
           - accepted_range:

@@ -8,6 +8,7 @@ that model's tests before anything that depends on it is built. If a test fails,
 after it are skipped and we raise TransformError: bad data never reaches the dashboard.
 """
 
+import json
 import logging
 import os
 from pathlib import Path
@@ -56,4 +57,5 @@ def run_dbt(*args: str) -> None:
 
 def build() -> None:
     """Builds the seeds, models and tests, in dependency order."""
-    run_dbt("build")
+    # The completeness test checks every month from the date the pipeline promises
+    run_dbt("build", "--vars", json.dumps({"rates_expected_from": str(settings.rates_start_date)}))

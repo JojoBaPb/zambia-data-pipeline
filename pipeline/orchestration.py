@@ -36,7 +36,10 @@ def counts_metadata(counts: dict) -> dict:
 @dg.asset(name="exchange_rates", group_name="raw", key_prefix="raw", retry_policy=NETWORK_RETRIES)
 def exchange_rates_asset() -> dg.MaterializeResult:
     """Loads the Bank of Zambia daily kwacha rates (Frankfurter API)."""
-    with warehouse.connect() as con, make_client() as client:
+    with (
+        warehouse.connect() as con,
+        make_client(settings.frankfurter_min_interval_seconds) as client,
+    ):
         warehouse.init_warehouse(con)
         counts = exchange_rates.ingest(con, client)
     return dg.MaterializeResult(metadata=counts_metadata(counts))

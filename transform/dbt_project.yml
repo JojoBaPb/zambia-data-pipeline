@@ -12,6 +12,10 @@ test-paths: ["tests"]
 flags:
   send_anonymous_usage_stats: false
 
+vars:
+  # The pipeline passes RATES_START_DATE here; the completeness test checks from this month
+  rates_expected_from: "2006-01-12"
+
 models:
   zambia:
     staging:

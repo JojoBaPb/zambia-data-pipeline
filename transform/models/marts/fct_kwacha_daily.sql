@@ -3,6 +3,7 @@ select
     rate_date,
     currency,
     kwacha_per_unit,
+    published_in,  -- ZMK before 2013 (already converted to new kwacha), ZMW after
     -- Dividing two decimals gives a float in DuckDB, so cast back to an exact decimal
     cast(
         100 * (kwacha_per_unit / lag(kwacha_per_unit) over (

@@ -12,19 +12,21 @@ import httpx
 import pytest
 
 from pipeline import transform, warehouse
+from pipeline.config import settings
 from pipeline.fetching import PoliteClient
 from pipeline.sources import cpi_bulletins, exchange_rates, world_bank
 from tests.bulletin_maker import make_bulletin
 from tests.test_cpi_bulletins import add_document
-from tests.test_exchange_rates import FakeFrankfurter
+from tests.test_exchange_rates import FakeFrankfurter, load_fixture
 from tests.test_world_bank import FakeData360
 
 pytestmark = pytest.mark.dbt  # Every test in this file runs dbt
 
 
 @pytest.fixture
-def filled_warehouse(con, tmp_path):
+def filled_warehouse(con, tmp_path, monkeypatch):
     """A warehouse with real November 2026 rates, real World Bank rows and one bulletin."""
+    monkeypatch.setattr(settings, "rates_start_date", date(2026, 11, 2))  # Completeness test
     with PoliteClient(transport=httpx.MockTransport(FakeFrankfurter()), sleep=lambda s: None) as c:
         exchange_rates.ingest(con, c, start=date(2026, 11, 2), end=date(2026, 11, 13))
     with PoliteClient(transport=httpx.MockTransport(FakeData360()), sleep=lambda s: None) as c:
@@ -123,3 +125,59 @@ def test_a_failing_test_stops_the_models_after_it(filled_warehouse):
     assert query(
         "SELECT count(*) FROM information_schema.tables WHERE table_name = 'fct_kwacha_daily'"
     ) == [(0,)]
+
+
+# -------------------------------
+# The 2013 rebasing (docs/incidents/0001-kwacha-rebasing.md)
+# -------------------------------
+@pytest.fixture
+def rebasing_warehouse(con, monkeypatch):
+    """Real BoZ USD rates from 24 Dec 2012 to 8 Jan 2013: ZMK, then ZMW."""
+    monkeypatch.setattr(settings, "rates_start_date", date(2012, 12, 24))
+    fake = FakeFrankfurter({"USD": load_fixture("frankfurter_usd_rebasing.json")})
+    with PoliteClient(transport=httpx.MockTransport(fake), sleep=lambda s: None) as c:
+        exchange_rates.ingest(con, c, start=date(2012, 12, 24), end=date(2013, 1, 8))
+    with PoliteClient(transport=httpx.MockTransport(FakeData360()), sleep=lambda s: None) as c:
+        world_bank.ingest(con, c)
+    cpi_bulletins.ingest(con)  # No bulletins: just creates the (empty) CPI tables dbt reads
+    con.close()
+
+
+def test_old_kwacha_is_converted_to_new_kwacha(rebasing_warehouse):
+    transform.build()
+
+    rows = query(
+        "SELECT rate_date, published_in, kwacha_per_unit, change_pct FROM marts.fct_kwacha_daily "
+        "WHERE rate_date IN ('2012-12-28', '2013-01-02') ORDER BY rate_date"
+    )
+    assert [r[:3] for r in rows] == [
+        (date(2012, 12, 28), "ZMK", Decimal("5.14661111111")),  # 5146.61111111 / 1000
+        (date(2013, 1, 2), "ZMW", Decimal("5.2162962963")),
+    ]
+    assert rows[1][3] == Decimal("1.354")  # Across the rebasing: a normal 1.4% day, not -99.9%
+
+
+def test_a_silent_gap_in_the_rates_fails_the_build(filled_warehouse, monkeypatch):
+    # We promise rates from mid-August, but the source only gave us November: September and
+    # October are missing, exactly like 2006-2012 went missing before the ZMK fix
+    monkeypatch.setattr(settings, "rates_start_date", date(2026, 8, 15))
+
+    with pytest.raises(transform.TransformError, match="assert_no_month_without_rates"):
+        transform.build()
+
+
+def test_disagreeing_with_the_world_bank_fails_the_build(filled_warehouse):
+    with warehouse.connect() as con:
+        # A whole year of USD rates 10% higher than the World Bank's yearly figure
+        con.execute(
+            "INSERT INTO raw.exchange_rates SELECT DATE '2024-01-01' + CAST(i AS INTEGER), "
+            "'USD', 'ZMW', "
+            "28.80, 'BOZ', now(), 'run_test' FROM range(0, 365) AS t(i)"
+        )
+        con.execute(
+            "INSERT INTO raw.world_bank_indicators VALUES "
+            "('WB_WDI_PA_NUS_FCRF', 'ZMB', 2024, 26.166418, 'XDC_USD', 'A', now(), 'run_test') "
+            "ON CONFLICT DO NOTHING"
+        )
+    with pytest.raises(transform.TransformError, match="assert_usd_rate_matches_the_world_bank"):
+        transform.build()

@@ -33,7 +33,8 @@ class Settings(BaseSettings):
     # -------------------------------
     # Bank of Zambia exchange rates, served by Frankfurter (free, no key)
     frankfurter_url: str = "https://api.frankfurter.dev/v2"
-    rates_start_date: date = date(2020, 1, 1)  # Where the very first run begins
+    frankfurter_min_interval_seconds: float = 5.0  # Measured: ~14 quick requests, then 429
+    rates_start_date: date = date(2006, 1, 12)  # BoZ's first rate on Frankfurter: full history
     rates_overlap_days: int = 7  # Re-read the last week each run (late or corrected rates)
 
     # World Bank indicators (Data360 API, free, no key)

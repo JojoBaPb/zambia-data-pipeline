@@ -48,6 +48,34 @@ def connect(path: Path | None = None, read_only: bool = False) -> duckdb.DuckDBP
     return duckdb.connect(str(path), read_only=read_only)
 
 
+def fingerprint(
+    con: duckdb.DuckDBPyConnection, table: str, ignore: tuple[str, ...] = ("loaded_at", "run_id")
+) -> tuple[int, str]:
+    """
+    Returns (row count, MD5 of every row in a fixed order) for a table. Two equal fingerprints
+    mean two equal tables, so "run it again and compare" proves a re-run changed nothing.
+    Bookkeeping columns (when and by which run a row was loaded) are left out.
+    """
+    schema, name = table.split(".")
+    columns = [
+        row[0]
+        for row in con.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position",
+            [schema, name],
+        ).fetchall()
+        if row[0] not in ignore
+    ]
+    if not columns:
+        raise ValueError(f"no table called {table}")
+    row_text = " || '|' || ".join(f"coalesce(cast({c} as varchar), '<null>')" for c in columns)
+    count, digest = con.execute(
+        f"SELECT count(*), md5(coalesce(string_agg({row_text}, chr(10) ORDER BY {row_text}), '')) "
+        f"FROM {table}"
+    ).fetchone()
+    return count, digest
+
+
 def init_warehouse(con: duckdb.DuckDBPyConnection) -> None:
     """Creates any missing schemas and tables."""
     for statement in SCHEMA:

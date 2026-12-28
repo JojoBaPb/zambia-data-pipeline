@@ -9,13 +9,20 @@ models:
     columns:
       - name: change_pct
         description: >
-          % change since the previous published rate. A daily move bigger than 15% has
-          never happened since 2006, so it almost certainly means bad data.
+          % change since the previous published rate. Real history has days of up to 17%
+          (October-November 2008) and 13% (November 2015), so over 15% is a warning to look
+          at, and over 25% is an error: a unit change like the 2013 rebasing is a 99.9% move.
         tests:
           - accepted_range:
               arguments:
                 min_value: -15
                 max_value: 15
+              config:
+                severity: warn
+          - accepted_range:
+              arguments:
+                min_value: -25
+                max_value: 25
 
   - name: fct_kwacha_monthly
     tests:
