@@ -109,6 +109,24 @@ file. The dashboard opens the warehouse read-only for each query and closes it a
 caches answers for 10 minutes, and says "the pipeline is updating the data" instead of
 crashing if a run is in progress.
 
+## ⚡ A Spark Job: How Jumpy Is the Kwacha?
+
+`spark_jobs/currency_volatility.py` reads about **106,000 daily rates** (17 African currencies
+against the dollar, 2006 to today) and works out, per currency and year, the change over the
+year, the biggest one-day move and the yearly volatility, then ranks the currencies.
+
+```bash
+pip install -r requirements-spark.txt                  # PySpark; needs Java 17+
+python -m spark_jobs.currency_volatility download      # ~21 polite requests
+python -m spark_jobs.currency_volatility run           # Spark -> Parquet, one folder per year
+python -m spark_jobs.currency_volatility duckdb        # the same answer with DuckDB
+```
+
+Honest note: 106,000 rows is tiny for Spark, which is built to spread billions of rows over a
+cluster; DuckDB gives the same answer in about a second. The job is here to show the Spark
+way of working (lazy DataFrame plans, window functions, partitioned Parquet output), and the
+tests check Spark's answer against DuckDB's. CI runs them on real Spark with Java 17.
+
 ## ⏰ Scheduling (Dagster)
 
 ```bash
@@ -157,6 +175,7 @@ CI runs the linter and the tests on every push.
 | Models and data tests | dbt-core + dbt-duckdb |
 | Scheduling | Dagster |
 | Dashboard | Streamlit |
+| Big-data example | PySpark 4 (checked against DuckDB) |
 | HTTP | httpx |
 | PDF tables | pdfplumber |
 | Settings | pydantic-settings |
