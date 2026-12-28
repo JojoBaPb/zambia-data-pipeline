@@ -5,6 +5,7 @@ Command line for the pipeline.
     python -m pipeline runs     # show the most recent runs
     python -m pipeline robots URL   # may we fetch this URL? (asks the site's robots.txt)
     python -m pipeline ingest rates [--from 2024-01-01] [--to 2024-12-31]
+    python -m pipeline ingest worldbank
 """
 
 import argparse
@@ -15,7 +16,7 @@ from pipeline import runs, warehouse
 from pipeline.config import settings
 from pipeline.fetching import PoliteClient
 from pipeline.logs import setup_logging
-from pipeline.sources import exchange_rates
+from pipeline.sources import exchange_rates, world_bank
 
 log = logging.getLogger("pipeline.cli")
 
@@ -61,7 +62,7 @@ def cmd_robots(args: argparse.Namespace) -> int:
 
 def cmd_ingest(args: argparse.Namespace) -> int:
     """Loads one source into the raw schema."""
-    loaders = {"rates": exchange_rates.ingest}
+    loaders = {"rates": exchange_rates.ingest, "worldbank": world_bank.ingest}
     with warehouse.connect() as con, PoliteClient() as client:
         warehouse.init_warehouse(con)
         counts = loaders[args.source](con, client, start=args.start, end=args.end)
@@ -90,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     robots_parser.set_defaults(handler=cmd_robots)
 
     ingest_parser = commands.add_parser("ingest", help="load a source into the warehouse")
-    ingest_parser.add_argument("source", choices=["rates"])
+    ingest_parser.add_argument("source", choices=["rates", "worldbank"])
     ingest_parser.add_argument("--from", dest="start", type=date.fromisoformat)
     ingest_parser.add_argument("--to", dest="end", type=date.fromisoformat)
     ingest_parser.set_defaults(handler=cmd_ingest)

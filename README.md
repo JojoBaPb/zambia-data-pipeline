@@ -33,6 +33,7 @@ python -m pipeline runs       # shows the run log
 | Source | What | How |
 |---|---|---|
 | Bank of Zambia, via [Frankfurter](https://frankfurter.dev) | Daily average kwacha rates for USD, EUR, GBP and ZAR | `python -m pipeline ingest rates` |
+| [World Bank Data360](https://data360.worldbank.org) | Inflation, GDP growth, GDP per person, official exchange rate, population and unemployment for Zambia and its 8 neighbours, 1960 on | `python -m pipeline ingest worldbank` |
 
 Every load is an **upsert**: running it twice changes nothing, a corrected rate is updated (never
 duplicated), and the run log counts what was new, updated and unchanged. Incremental runs start a

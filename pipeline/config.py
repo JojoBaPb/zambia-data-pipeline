@@ -36,6 +36,21 @@ class Settings(BaseSettings):
     rates_start_date: date = date(2020, 1, 1)  # Where the very first run begins
     rates_overlap_days: int = 7  # Re-read the last week each run (late or corrected rates)
 
+    # World Bank indicators (Data360 API, free, no key)
+    world_bank_url: str = "https://data360api.worldbank.org/data360"
+    # Zambia and its eight neighbours, so every number has something to be compared with
+    world_bank_countries: list[str] = [
+        "ZMB",
+        "AGO",
+        "BWA",
+        "COD",
+        "MWI",
+        "MOZ",
+        "NAM",
+        "TZA",
+        "ZWE",
+    ]
+
     # -------------------------------
     # Logging
     # -------------------------------
