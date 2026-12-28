@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: fct_kwacha_daily
+    tests:
+      - unique_together:
+          arguments:
+            columns: [rate_date, currency]
+    columns:
+      - name: change_pct
+        description: >
+          % change since the previous published rate. A daily move bigger than 15% has
+          never happened since 2006, so it almost certainly means bad data.
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: -15
+                max_value: 15
+
+  - name: fct_kwacha_monthly
+    tests:
+      - unique_together:
+          arguments:
+            columns: [month, currency]
+
+  - name: fct_inflation_monthly
+    tests:
+      - unique_together:
+          arguments:
+            columns: [month, group_code]
+
+  - name: mart_inflation_vs_kwacha
+    columns:
+      - name: month
+        tests: [unique, not_null]
+      - name: inflation_pct
+        tests: [not_null]
+
+  - name: fct_country_indicators
+    tests:
+      - unique_together:
+          arguments:
+            columns: [iso3, indicator, year]

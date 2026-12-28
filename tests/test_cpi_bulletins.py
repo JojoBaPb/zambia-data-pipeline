@@ -83,6 +83,22 @@ def test_the_table_number_and_punctuation_can_change(tmp_path):
     assert month == date(2026, 10, 1) and len(rows) == 169
 
 
+def test_the_2022_wording_is_understood(tmp_path):
+    # Bulletins from 2022-2023 call it "Annual Inflation Trends by CPI Main Groups"
+    title = "Table 4: Annual Inflation Trends by CPI Main Groups: October 2025- October 2026 (%)"
+    month, rows = cpi_bulletins.parse_bulletin(make_bulletin(tmp_path / "b.pdf", title=title))
+
+    assert month == date(2026, 10, 1) and len(rows) == 169
+
+
+def test_an_en_dash_between_the_months_is_understood():
+    # The test PDF font can't draw an en dash, so this one checks the title pattern directly
+    text = "Table 1: Annual Inflation Trends by CPI Main Groups: Apr 2021 – Apr 2022 (%)."
+    found = cpi_bulletins.TITLE.search(text)
+
+    assert found is not None and found.groups() == ("Apr", "2021", "Apr", "2022")
+
+
 def test_a_bulletin_without_the_table_is_refused(tmp_path):
     with pytest.raises(ParseError, match="no 'Annual Inflation by CPI Main Groups' table"):
         cpi_bulletins.parse_bulletin(make_bulletin(tmp_path / "b.pdf", title="Table 9: Exports"))

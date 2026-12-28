@@ -1,0 +1,19 @@
+version: 2
+
+# The raw tables written by the Python loaders (python -m pipeline ingest ...).
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: exchange_rates
+        description: Bank of Zambia daily average rates, as published (via Frankfurter).
+      - name: world_bank_indicators
+        description: World Bank WDI observations for Zambia and its neighbours (Data360).
+      - name: cpi_annual_inflation
+        description: >
+          Annual inflation by CPI main group, read from ZamStats' monthly bulletins.
+          The same month appears in up to 13 bulletins.
+        tests:
+          - unique_together:
+              arguments:
+                columns: [bulletin_sha256, group_code, month]

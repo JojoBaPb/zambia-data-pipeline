@@ -1,0 +1,8 @@
+# Where dbt finds the warehouse. The pipeline sets DBT_DUCKDB_PATH to WAREHOUSE_PATH.
+zambia:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', '../data/warehouse.duckdb') }}"
+      threads: 1

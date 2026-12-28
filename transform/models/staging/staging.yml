@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: stg_exchange_rates
+    description: Daily kwacha price of USD, EUR, GBP and ZAR (Bank of Zambia average rate).
+    tests:
+      - unique_together:
+          arguments:
+            columns: [rate_date, currency]
+    columns:
+      - name: rate_date
+        tests: [not_null]
+      - name: currency
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [USD, EUR, GBP, ZAR]
+      - name: kwacha_per_unit
+        description: Kwacha for one unit of the currency. 1 ZAR is about K1.2; 1 GBP about K27.
+        tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0.1
+                max_value: 100
+
+  - name: stg_cpi_annual_inflation
+    tests:
+      - unique_together:
+          arguments:
+            columns: [group_code, month]
+    columns:
+      - name: group_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('cpi_groups')
+                field: group_code
+      - name: annual_rate_pct
+        tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: -50
+                max_value: 200
+
+  - name: stg_world_bank_indicators
+    tests:
+      - unique_together:
+          arguments:
+            columns: [indicator, iso3, year]
+    columns:
+      - name: iso3
+        tests:
+          - relationships:
+              arguments:
+                to: ref('countries')
+                field: iso3

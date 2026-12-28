@@ -54,7 +54,26 @@ costs a `304` with no body instead of a 2 MB download.
 `python -m pipeline parse` then reads the **Annual Inflation by CPI Main Groups** table out of
 each bulletin (13 groups x 13 months). A bulletin that doesn't add up (weights not totalling
 1000, a missing group, an unbelievable rate) is quarantined with the reason and tried again next
-run; nothing is guessed. On the 32 most recent real bulletins: 32 parsed, 0 failed.
+run; nothing is guessed. On the 65 most recent real bulletins: 58 parsed (October 2021 to
+October 2026), 7 quarantined (5 use the older 2021 layout; in 2 the table continues on the
+next page).
+
+## 🧱 Models and Tests (dbt)
+
+```mermaid
+flowchart LR
+    R1[raw.exchange_rates] --> S1[stg_exchange_rates] --> D[fct_kwacha_daily]
+    S1 --> M[fct_kwacha_monthly]
+    R2[raw.cpi_annual_inflation] --> S2[stg_cpi_annual_inflation] --> I[fct_inflation_monthly]
+    R3[raw.world_bank_indicators] --> S3[stg_world_bank_indicators] --> C[fct_country_indicators]
+    I --> X[mart_inflation_vs_kwacha]
+    M --> X
+```
+
+`python -m pipeline transform` runs `dbt build`: seeds, then each model, then that model's tests
+**before** anything downstream is built. If a test fails (a rate outside 0.1 to 100 kwacha, a
+daily move over 15%, a duplicate row, an unknown CPI group, weights not adding up to 1000), the
+models after it are skipped and the command exits with code 1. Bad data never reaches a mart.
 
 ## 🤝 A Polite Robot
 
@@ -73,7 +92,8 @@ python -m pipeline robots https://www.zamstats.gov.zm/wp-admin/    # DISALLOWED
 ## 🧪 Run the Tests
 
 ```bash
-pytest
+pytest                    # everything
+pytest -m "not dbt"       # skip the slower tests that run dbt
 ```
 
 CI runs the linter and the tests on every push.
@@ -84,6 +104,7 @@ CI runs the linter and the tests on every push.
 |---|---|
 | Language | Python 3.14 |
 | Warehouse | DuckDB (one file, no server) |
+| Models and data tests | dbt-core + dbt-duckdb |
 | HTTP | httpx |
 | PDF tables | pdfplumber |
 | Settings | pydantic-settings |

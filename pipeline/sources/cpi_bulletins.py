@@ -38,7 +38,7 @@ from pipeline.sources import zamstats
 log = logging.getLogger("pipeline.sources.cpi_bulletins")
 
 SOURCE = "cpi_bulletins"
-PARSER_VERSION = "cpi-main-groups-v1"  # Change it when the parser changes: everything is re-read
+PARSER_VERSION = "cpi-main-groups-v2"  # Change it when the parser changes: everything is re-read
 
 TABLE_SQL = [
     """
@@ -73,9 +73,10 @@ MONTH_NAMES = [
 ]  # fmt: skip
 
 # Title of the table, whatever its number and punctuation that month
+# (2022-2023 bulletins say "Annual Inflation Trends by ..." and some use an en dash)
 TITLE = re.compile(
-    r"Table\s*\d+\s*[:,]\s*Annual Inflation by CPI Main Groups\s*[:,]?\s*"
-    r"([A-Za-z]+)\s+(\d{4})\s*-\s*([A-Za-z]+)\s+(\d{4})",
+    r"Table\s*\d+\s*[:,]\s*Annual Inflation (?:Trends )?by CPI Main Groups\s*[:,]?\s*"
+    r"([A-Za-z]+)\.?\s+(\d{4})\s*[-–—]\s*([A-Za-z]+)\.?\s+(\d{4})",
     re.IGNORECASE,
 )
 

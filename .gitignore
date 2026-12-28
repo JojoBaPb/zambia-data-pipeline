@@ -9,6 +9,12 @@ __pycache__/
 .idea/
 .env
 
+# dbt's own working files
+transform/target/
+transform/logs/
+transform/dbt_packages/
+transform/.user.yml
+
 # Downloaded files and the warehouse (rebuilt by running the pipeline)
 data/
 *.duckdb

@@ -8,13 +8,14 @@ Command line for the pipeline.
     python -m pipeline ingest worldbank
     python -m pipeline ingest zamstats [--max-new 12] [--recheck]
     python -m pipeline parse    # read the inflation tables out of the downloaded bulletins
+    python -m pipeline transform    # build and test the dbt models
 """
 
 import argparse
 import logging
 from datetime import UTC, date
 
-from pipeline import runs, warehouse
+from pipeline import runs, transform, warehouse
 from pipeline.config import settings
 from pipeline.fetching import PoliteClient
 from pipeline.logs import setup_logging
@@ -94,6 +95,16 @@ def cmd_parse(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_transform(args: argparse.Namespace) -> int:
+    """Builds and tests the dbt models (exit code 1 if any test fails)."""
+    try:
+        transform.build()
+    except transform.TransformError as error:
+        log.error("%s", error)
+        return 1
+    return 0
+
+
 # -------------------------------
 # Wiring
 # -------------------------------
@@ -121,6 +132,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("parse", help="read inflation tables from bulletins").set_defaults(
         handler=cmd_parse
+    )
+
+    commands.add_parser("transform", help="build and test the dbt models").set_defaults(
+        handler=cmd_transform
     )
 
     return parser

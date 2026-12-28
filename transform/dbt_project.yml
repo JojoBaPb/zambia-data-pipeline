@@ -1,0 +1,29 @@
+# dbt turns the raw tables into clean, tested models.
+# Run it through the pipeline: python -m pipeline transform
+name: zambia
+version: "1.0.0"
+profile: zambia
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  zambia:
+    staging:
+      +schema: staging
+      +materialized: view    # Cheap: just a cleaned-up way of looking at raw
+    marts:
+      +schema: marts
+      +materialized: table   # Built once per run, fast for the dashboard to read
+
+seeds:
+  zambia:
+    +schema: reference
+    cpi_groups:
+      +column_types:
+        group_code: varchar   # Without this, "01" would be read as the number 1

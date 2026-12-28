@@ -1,0 +1,7 @@
+indicator,short_name,description
+WB_WDI_FP_CPI_TOTL_ZG,inflation_pct,"Inflation, consumer prices (annual %)"
+WB_WDI_NY_GDP_MKTP_KD_ZG,gdp_growth_pct,GDP growth (annual %)
+WB_WDI_NY_GDP_PCAP_CD,gdp_per_person_usd,GDP per person (current US$)
+WB_WDI_PA_NUS_FCRF,official_rate_per_usd,"Official exchange rate (local currency per US$, yearly average)"
+WB_WDI_SP_POP_TOTL,population,"Population, total"
+WB_WDI_SL_UEM_TOTL_ZS,unemployment_pct,"Unemployment (% of labour force, ILO estimate)"
