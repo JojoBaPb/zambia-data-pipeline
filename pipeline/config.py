@@ -51,6 +51,11 @@ class Settings(BaseSettings):
         "ZWE",
     ]
 
+    # ZamStats monthly bulletins (PDFs, crawled from the website)
+    zamstats_listing_url: str = "https://www.zamstats.gov.zm/monthly-bulletin-2/"
+    zamstats_max_new_documents: int = 12  # Per run: a year of bulletins, about 25 MB
+    zamstats_min_interval_seconds: float = 3.0  # Gentler than APIs: it's a small website
+
     # -------------------------------
     # Logging
     # -------------------------------

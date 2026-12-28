@@ -33,6 +33,7 @@ python -m pipeline runs       # shows the run log
 | Source | What | How |
 |---|---|---|
 | Bank of Zambia, via [Frankfurter](https://frankfurter.dev) | Daily average kwacha rates for USD, EUR, GBP and ZAR | `python -m pipeline ingest rates` |
+| [ZamStats](https://www.zamstats.gov.zm/monthly-bulletin-2/) "The Monthly" | Monthly bulletin PDFs with the official inflation figures (283 issues, 2003 on) | `python -m pipeline ingest zamstats` |
 | [World Bank Data360](https://data360.worldbank.org) | Inflation, GDP growth, GDP per person, official exchange rate, population and unemployment for Zambia and its 8 neighbours, 1960 on | `python -m pipeline ingest worldbank` |
 
 Every load is an **upsert**: running it twice changes nothing, a corrected rate is updated (never
@@ -45,6 +46,10 @@ rates: 6800 new, 0 updated, 24 unchanged      # first run, from 2020-01-01
 $ python -m pipeline ingest rates
 rates: 0 new, 0 updated, 24 unchanged         # second run: nothing to do
 ```
+
+The ZamStats crawler downloads a few bulletins per run (newest first), stores each file once under
+its SHA-256 fingerprint, and on `--recheck` asks "has it changed?" (`If-Modified-Since`), which
+costs a `304` with no body instead of a 2 MB download.
 
 ## 🤝 A Polite Robot
 

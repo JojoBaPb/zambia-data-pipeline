@@ -6,6 +6,7 @@ Command line for the pipeline.
     python -m pipeline robots URL   # may we fetch this URL? (asks the site's robots.txt)
     python -m pipeline ingest rates [--from 2024-01-01] [--to 2024-12-31]
     python -m pipeline ingest worldbank
+    python -m pipeline ingest zamstats [--max-new 12] [--recheck]
 """
 
 import argparse
@@ -16,7 +17,7 @@ from pipeline import runs, warehouse
 from pipeline.config import settings
 from pipeline.fetching import PoliteClient
 from pipeline.logs import setup_logging
-from pipeline.sources import exchange_rates, world_bank
+from pipeline.sources import exchange_rates, world_bank, zamstats
 
 log = logging.getLogger("pipeline.cli")
 
@@ -62,10 +63,16 @@ def cmd_robots(args: argparse.Namespace) -> int:
 
 def cmd_ingest(args: argparse.Namespace) -> int:
     """Loads one source into the raw schema."""
-    loaders = {"rates": exchange_rates.ingest, "worldbank": world_bank.ingest}
-    with warehouse.connect() as con, PoliteClient() as client:
+    jobs = {
+        "rates": lambda con, client: exchange_rates.ingest(con, client, args.start, args.end),
+        "worldbank": lambda con, client: world_bank.ingest(con, client, args.start, args.end),
+        "zamstats": lambda con, client: zamstats.ingest(con, client, args.max_new, args.recheck),
+    }
+    # A website gets more time between requests than an API built for machines
+    interval = settings.zamstats_min_interval_seconds if args.source == "zamstats" else None
+    with warehouse.connect() as con, PoliteClient(min_interval_seconds=interval) as client:
         warehouse.init_warehouse(con)
-        counts = loaders[args.source](con, client, start=args.start, end=args.end)
+        counts = jobs[args.source](con, client)
     print(
         f"{args.source}: {counts['inserted']} new, {counts['updated']} updated, "
         f"{counts['unchanged']} unchanged"
@@ -91,9 +98,11 @@ def build_parser() -> argparse.ArgumentParser:
     robots_parser.set_defaults(handler=cmd_robots)
 
     ingest_parser = commands.add_parser("ingest", help="load a source into the warehouse")
-    ingest_parser.add_argument("source", choices=["rates", "worldbank"])
+    ingest_parser.add_argument("source", choices=["rates", "worldbank", "zamstats"])
     ingest_parser.add_argument("--from", dest="start", type=date.fromisoformat)
     ingest_parser.add_argument("--to", dest="end", type=date.fromisoformat)
+    ingest_parser.add_argument("--max-new", type=int, help="zamstats: PDFs to download this run")
+    ingest_parser.add_argument("--recheck", action="store_true", help="zamstats: re-check old PDFs")
     ingest_parser.set_defaults(handler=cmd_ingest)
 
     return parser
